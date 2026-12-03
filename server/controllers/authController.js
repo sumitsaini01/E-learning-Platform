@@ -445,6 +445,61 @@ export const forgotPassword = async (req, res) => {
           "If an account exists with this email, a reset link has been sent.",
       });
     } catch (emailError) {
+      const sanitizeEmailDiagnostic = (value) => {
+        let sanitized = String(value || "").slice(0, 500);
+
+        for (const credential of [
+          process.env.EMAIL_USER,
+          process.env.EMAIL_PASS,
+          process.env.EMAIL_FROM,
+        ]) {
+          if (credential) {
+            sanitized = sanitized.replaceAll(credential, "[redacted]");
+          }
+        }
+
+        return sanitized
+          .replace(/https?:\/\/\S+/gi, "[redacted-url]")
+          .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[redacted-email]")
+          .replace(/\b[a-f0-9]{64}\b/gi, "[redacted-token]");
+      };
+
+      const getSafeEmailErrorMessage = (message = "") => {
+        if (/timed?\s+out|timeout|ETIMEDOUT/i.test(message)) {
+          return "Email transport timed out";
+        }
+        if (/ECONNREFUSED/i.test(message)) {
+          return "Email transport connection refused";
+        }
+        if (/ENOTFOUND|EAI_AGAIN/i.test(message)) {
+          return "Email server hostname lookup failed";
+        }
+        if (/certificate|\bTLS\b|\bSSL\b/i.test(message)) {
+          return "Email transport TLS error";
+        }
+        if (/auth|login|credential/i.test(message)) {
+          return "Email transport authentication failed";
+        }
+        if (/recipient|mailbox|address/i.test(message)) {
+          return "Email server rejected recipient";
+        }
+
+        return "Email transport failed";
+      };
+
+      console.error(
+        "Password reset email delivery failed:",
+        JSON.stringify({
+          name: sanitizeEmailDiagnostic(emailError?.name),
+          code: sanitizeEmailDiagnostic(emailError?.code),
+          command: sanitizeEmailDiagnostic(emailError?.command),
+          responseCode: Number.isFinite(emailError?.responseCode)
+            ? emailError.responseCode
+            : undefined,
+          message: getSafeEmailErrorMessage(emailError?.message),
+        }),
+      );
+
       user.resetPasswordToken = undefined;
       user.resetPasswordExpire = undefined;
 

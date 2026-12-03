@@ -55,6 +55,28 @@ const loginLimiter = rateLimit({
   },
 });
 
+const verifyEmailOtpLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Too many verification attempts. Please try again later.",
+  },
+});
+
+const resendEmailOtpLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 3,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Too many verification code requests. Please try again later.",
+  },
+});
+
 const passwordLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   max: 5,
@@ -78,6 +100,7 @@ router.post(
 router.post(
   "/verify-email-otp",
   authLimiter,
+  verifyEmailOtpLimiter,
   otpValidator,
   validateRequest,
   verifyEmailOtp,
@@ -86,6 +109,7 @@ router.post(
 router.post(
   "/resend-email-otp",
   authLimiter,
+  resendEmailOtpLimiter,
   forgotPasswordValidator,
   validateRequest,
   resendEmailOtp,

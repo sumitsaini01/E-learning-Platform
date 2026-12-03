@@ -109,6 +109,31 @@ const getCloudinaryPublicIdFromUrl = (url) => {
   return publicIdWithExtension;
 };
 
+const escapeHtml = (value = "") =>
+  String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+
+const buildEmailVerificationHtml = (name, otp) => `
+  <div style="font-family: Arial, sans-serif; line-height: 1.6;">
+    <h2>SkillSphere Email Verification</h2>
+    <p>Hello ${escapeHtml(name)},</p>
+    <p>Your 6-digit OTP is:</p>
+    <h1 style="letter-spacing: 4px;">${otp}</h1>
+    <p>This OTP will expire in 10 minutes.</p>
+  </div>
+`;
+
+const clearEmailVerificationOtp = async (user) => {
+  user.emailVerificationOtp = undefined;
+  user.emailVerificationOtpExpire = undefined;
+  user.emailVerificationOtpLastSentAt = undefined;
+  await user.save({ validateBeforeSave: false });
+};
+
 // ✅ REGISTER
 export const registerUser = async (req, res) => {
   try {
@@ -124,9 +149,8 @@ export const registerUser = async (req, res) => {
     const allowedPublicRoles = ["student", "instructor"];
     const safeRole = allowedPublicRoles.includes(role) ? role : "student";
 
-    const existingUser = await User.findOne({
-      email: email.trim().toLowerCase(),
-    });
+    const normalizedEmail = email.trim().toLowerCase();
+    const existingUser = await User.findOne({ email: normalizedEmail });
 
     if (existingUser) {
       return res.status(409).json({
@@ -137,17 +161,52 @@ export const registerUser = async (req, res) => {
 
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    const user = await User.create({
+    const user = new User({
       name: name.trim(),
-      email: email.trim().toLowerCase(),
+      email: normalizedEmail,
       password: hashedPassword,
       role: safeRole,
-      isEmailVerified: true,
+      isEmailVerified: false,
     });
+
+    const otp = user.getEmailVerificationOtp();
+    user.emailVerificationOtpLastSentAt = new Date();
+    await user.save();
+
+    try {
+      await sendEmail({
+        to: user.email,
+        subject: "Verify your SkillSphere email",
+        html: buildEmailVerificationHtml(user.name, otp),
+      });
+    } catch {
+      console.error("Registration verification email delivery failed");
+
+      try {
+        await clearEmailVerificationOtp(user);
+      } catch {
+        console.error("Could not clear unsent registration verification OTP");
+      }
+
+      return res.status(201).json({
+        success: true,
+        requiresEmailVerification: true,
+        message:
+          "Your account was created, but the verification email could not be sent. You can resend the OTP from this page.",
+        email: user.email,
+        user: {
+          id: user._id,
+          name: user.name,
+          email: user.email,
+          role: user.role,
+        },
+      });
+    }
 
     return res.status(201).json({
       success: true,
-      message: "Registration successful. You can now login.",
+      requiresEmailVerification: true,
+      message: "Registration successful. Please verify your email to continue.",
       email: user.email,
       user: {
         id: user._id,
@@ -156,13 +215,12 @@ export const registerUser = async (req, res) => {
         role: user.role,
       },
     });
-  } catch (error) {
-    console.error("Registration error:", error);
+  } catch {
+    console.error("Registration failed");
 
     return res.status(500).json({
       success: false,
       message: "Registration failed",
-      error: process.env.NODE_ENV === "production" ? undefined : error.message,
     });
   }
 };
@@ -184,24 +242,26 @@ export const verifyEmailOtp = async (req, res) => {
       .update(otp.trim())
       .digest("hex");
 
-    const user = await User.findOne({
+    const result = await User.updateOne({
       email: email.trim().toLowerCase(),
+      isEmailVerified: false,
       emailVerificationOtp: hashedOtp,
-      emailVerificationOtpExpire: { $gt: Date.now() },
-    }).select("+emailVerificationOtp +emailVerificationOtpExpire");
+      emailVerificationOtpExpire: { $gt: new Date() },
+    }, {
+      $set: { isEmailVerified: true },
+      $unset: {
+        emailVerificationOtp: 1,
+        emailVerificationOtpExpire: 1,
+        emailVerificationOtpLastSentAt: 1,
+      },
+    });
 
-    if (!user) {
+    if (result.modifiedCount !== 1) {
       return res.status(400).json({
         success: false,
         message: "Invalid or expired OTP",
       });
     }
-
-    user.isEmailVerified = true;
-    user.emailVerificationOtp = undefined;
-    user.emailVerificationOtpExpire = undefined;
-
-    await user.save({ validateBeforeSave: false });
 
     return res.status(200).json({
       success: true,
@@ -229,7 +289,7 @@ export const resendEmailOtp = async (req, res) => {
 
     const user = await User.findOne({
       email: email.trim().toLowerCase(),
-    });
+    }).select("+emailVerificationOtpLastSentAt");
 
     if (!user) {
       return res.status(404).json({
@@ -245,37 +305,85 @@ export const resendEmailOtp = async (req, res) => {
       });
     }
 
-    const otp = user.getEmailVerificationOtp();
+    const resendCooldownMs = 60 * 1000;
+    const otpDocument = new User();
+    const otp = otpDocument.getEmailVerificationOtp();
+    const otpHash = otpDocument.emailVerificationOtp;
+    const now = new Date();
+    const updatedUser = await User.findOneAndUpdate(
+      {
+        _id: user._id,
+        isEmailVerified: false,
+        $or: [
+          { emailVerificationOtpLastSentAt: { $exists: false } },
+          {
+            emailVerificationOtpLastSentAt: {
+              $lte: new Date(now.getTime() - resendCooldownMs),
+            },
+          },
+        ],
+      },
+      {
+        $set: {
+          emailVerificationOtp: otpHash,
+          emailVerificationOtpExpire: otpDocument.emailVerificationOtpExpire,
+          emailVerificationOtpLastSentAt: now,
+        },
+      },
+      { new: true },
+    ).select("name email");
 
-    await user.save({ validateBeforeSave: false });
+    if (!updatedUser) {
+      return res.status(429).json({
+        success: false,
+        message: "Please wait a moment before requesting another OTP.",
+      });
+    }
 
-    const html = `
-      <div style="font-family: Arial, sans-serif; line-height: 1.6;">
-        <h2>SkillSphere Email Verification</h2>
-        <p>Hello ${user.name},</p>
-        <p>Your new OTP is:</p>
-        <h1 style="letter-spacing: 4px;">${otp}</h1>
-        <p>This OTP will expire in 10 minutes.</p>
-      </div>
-    `;
+    try {
+      await sendEmail({
+        to: updatedUser.email,
+        subject: "Your new SkillSphere OTP",
+        html: buildEmailVerificationHtml(updatedUser.name, otp),
+      });
+    } catch {
+      console.error("Email verification OTP delivery failed");
 
-    await sendEmail({
-      to: user.email,
-      subject: "Your new SkillSphere OTP",
-      html,
-    });
+      try {
+        await User.updateOne(
+          {
+            _id: updatedUser._id,
+            isEmailVerified: false,
+            emailVerificationOtp: otpHash,
+          },
+          {
+            $unset: {
+              emailVerificationOtp: 1,
+              emailVerificationOtpExpire: 1,
+              emailVerificationOtpLastSentAt: 1,
+            },
+          },
+        );
+      } catch {
+        console.error("Could not clear undelivered email verification OTP");
+      }
+
+      return res.status(500).json({
+        success: false,
+        message: "Unable to send the verification email. Please try again.",
+      });
+    }
 
     return res.status(200).json({
       success: true,
       message: "OTP resent successfully",
     });
-  } catch (error) {
-    console.error("Resend OTP error:", error);
+  } catch {
+    console.error("Email verification OTP resend failed");
 
     return res.status(500).json({
       success: false,
-      message: "Failed to resend OTP",
-      error: process.env.NODE_ENV === "production" ? undefined : error.message,
+      message: "Unable to resend OTP. Please try again.",
     });
   }
 };
@@ -327,15 +435,14 @@ export const loginUser = async (req, res) => {
       });
     }
 
-    // Temporary disabled for production deployment
-    // if (!user.isEmailVerified) {
-    //   return res.status(403).json({
-    //     success: false,
-    //     message: "Please verify your email before logging in.",
-    //     email: user.email,
-    //     requiresEmailVerification: true,
-    //   });
-    // }
+    if (!user.isEmailVerified) {
+      return res.status(403).json({
+        success: false,
+        message: "Please verify your email before logging in.",
+        email: user.email,
+        requiresEmailVerification: true,
+      });
+    }
 
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
 

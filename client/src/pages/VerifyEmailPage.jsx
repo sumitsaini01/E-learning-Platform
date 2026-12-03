@@ -96,30 +96,38 @@ function VerifyEmailPage() {
 
         <form onSubmit={handleVerify} className="mt-6 space-y-5">
           <div>
-            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">
+            <label htmlFor="verification-email" className="block text-sm font-semibold text-slate-700 dark:text-slate-300">
               Email
             </label>
 
             <input
+              id="verification-email"
               type="email"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
+              required
               className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-500 dark:focus:ring-blue-950"
               placeholder="you@example.com"
             />
           </div>
 
           <div>
-            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">
+            <label htmlFor="verification-otp" className="block text-sm font-semibold text-slate-700 dark:text-slate-300">
               OTP
             </label>
 
             <input
+              id="verification-otp"
               type="text"
               inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="[0-9]{6}"
               maxLength="6"
+              required
               value={otp}
-              onChange={(event) => setOtp(event.target.value)}
+              onChange={(event) =>
+                setOtp(event.target.value.replace(/\D/g, "").slice(0, 6))
+              }
               className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-center text-lg tracking-[0.35em] text-slate-950 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-500 dark:focus:ring-blue-950"
               placeholder="000000"
             />

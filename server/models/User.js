@@ -32,6 +32,11 @@ const userSchema = new mongoose.Schema(
       select: false,
     },
 
+    emailVerificationOtpLastSentAt: {
+      type: Date,
+      select: false,
+    },
+
     password: {
       type: String,
       required: true,
@@ -120,7 +125,7 @@ userSchema.methods.getResetPasswordToken = function () {
 };
 
 userSchema.methods.getEmailVerificationOtp = function () {
-  const otp = Math.floor(100000 + Math.random() * 900000).toString();
+  const otp = crypto.randomInt(100000, 1000000).toString();
 
   this.emailVerificationOtp = crypto
     .createHash("sha256")

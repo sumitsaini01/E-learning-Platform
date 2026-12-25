@@ -461,6 +461,13 @@ export const enrollCourse = async (req, res) => {
       });
     }
 
+    if (course.status !== "published" || course.price !== 0) {
+      return res.status(403).json({
+        success: false,
+        message: "Only published free courses allow direct enrollment",
+      });
+    }
+
     await Course.findByIdAndUpdate(id, {
       $addToSet: { students: req.user._id },
     });

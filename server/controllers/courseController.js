@@ -321,6 +321,17 @@ const toCourseResponse = (course, { userId, canViewContent = false } = {}) => {
   };
 };
 
+// Response for a logged-in user: full videos only if enrolled, owner or admin.
+export const toViewerCourse = (course, user) => {
+  const userId = user._id.toString();
+  const canViewContent =
+    user.role === "admin" ||
+    String(course.instructor?._id ?? course.instructor) === userId ||
+    course.students.some((student) => student.toString() === userId);
+
+  return toCourseResponse(course, { userId, canViewContent });
+};
+
 export const getCourses = async (req, res) => {
   try {
     const {
@@ -544,7 +555,7 @@ export const enrollCourse = async (req, res) => {
     return res.status(200).json({
       success: true,
       message: "Successfully enrolled in course",
-      course: updatedCourse,
+      course: toViewerCourse(updatedCourse, req.user),
     });
   } catch (error) {
     return sendServerError(res, "Failed to enroll in course", error);
@@ -563,7 +574,9 @@ export const getStudentEnrolledCourses = async (req, res) => {
     return res.status(200).json({
       success: true,
       count: courses.length,
-      courses,
+      courses: courses.map((course) =>
+        toViewerCourse(course, req.user),
+      ),
     });
   } catch (error) {
     return sendServerError(res, "Failed to fetch enrolled courses", error);
@@ -605,6 +618,9 @@ export const saveCourse = async (req, res) => {
       },
     ).populate({
       path: "savedCourses",
+      match: {
+        status: "published",
+      },
       populate: {
         path: "instructor",
         select: "name email",
@@ -614,7 +630,9 @@ export const saveCourse = async (req, res) => {
     return res.status(200).json({
       success: true,
       message: "Course saved successfully",
-      savedCourses: user.savedCourses,
+      savedCourses: user.savedCourses.map((course) =>
+        toViewerCourse(course, req.user),
+      ),
     });
   } catch (error) {
     return sendServerError(res, "Failed to save course", error);
@@ -644,6 +662,9 @@ export const removeSavedCourse = async (req, res) => {
       },
     ).populate({
       path: "savedCourses",
+      match: {
+        status: "published",
+      },
       populate: {
         path: "instructor",
         select: "name email",
@@ -653,7 +674,9 @@ export const removeSavedCourse = async (req, res) => {
     return res.status(200).json({
       success: true,
       message: "Course removed from saved list",
-      savedCourses: user.savedCourses,
+      savedCourses: user.savedCourses.map((course) =>
+        toViewerCourse(course, req.user),
+      ),
     });
   } catch (error) {
     return sendServerError(res, "Failed to remove saved course", error);
@@ -676,7 +699,9 @@ export const getSavedCourses = async (req, res) => {
     return res.status(200).json({
       success: true,
       count: user.savedCourses.length,
-      courses: user.savedCourses,
+      courses: user.savedCourses.map((course) =>
+        toViewerCourse(course, req.user),
+      ),
     });
   } catch (error) {
     return sendServerError(res, "Failed to fetch saved courses", error);
@@ -753,7 +778,7 @@ export const getRecommendedCourses = async (req, res) => {
       const matchedLevel = preferredLevels.includes(course.level);
 
       return {
-        ...course.toObject(),
+        ...toViewerCourse(course, req.user),
         recommendationReason: matchedCategory
           ? `Because you are learning ${course.category}`
           : matchedLevel
@@ -1628,7 +1653,7 @@ export const createCourseReview = async (req, res) => {
     return res.status(201).json({
       success: true,
       message: "Review added successfully",
-      course: updatedCourse,
+      course: toViewerCourse(updatedCourse, req.user),
     });
   } catch (error) {
     return sendServerError(res, "Failed to add review", error);
@@ -1699,7 +1724,7 @@ export const updateCourseReview = async (req, res) => {
     return res.status(200).json({
       success: true,
       message: "Review updated successfully",
-      course: updatedCourse,
+      course: toViewerCourse(updatedCourse, req.user),
     });
   } catch (error) {
     return sendServerError(res, "Failed to update review", error);
@@ -1749,7 +1774,7 @@ export const deleteCourseReview = async (req, res) => {
     return res.status(200).json({
       success: true,
       message: "Review deleted successfully",
-      course: updatedCourse,
+      course: toViewerCourse(updatedCourse, req.user),
     });
   } catch (error) {
     return sendServerError(res, "Failed to delete review", error);

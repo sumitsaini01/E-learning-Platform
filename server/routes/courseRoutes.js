@@ -32,7 +32,7 @@ import {
   updateSection,
 } from "../controllers/courseController.js";
 
-import { authorizeRoles, protect } from "../middleware/authMiddleware.js";
+import { authorizeRoles, optionalAuth, protect } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
 
@@ -224,7 +224,7 @@ router.patch(
 
 router.get("/", getCourses);
 
-router.get("/:id", getCourseById);
+router.get("/:id", optionalAuth, getCourseById);
 
 router.post("/:id/enroll", protect, authorizeRoles("student"), enrollCourse);
 

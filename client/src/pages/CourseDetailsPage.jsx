@@ -161,10 +161,7 @@ function CourseDetailsPage() {
 
   const studentId = user?._id || user?.id;
 
-  const isEnrolled = useMemo(() => {
-    if (!course?.students || !studentId) return false;
-    return course.students.some((student) => getUserId(student) === studentId);
-  }, [course?.students, studentId]);
+  const isEnrolled = Boolean(course?.isEnrolled);
 
   const userReview = useMemo(() => {
     if (!course?.reviews || !studentId) return null;
@@ -176,9 +173,9 @@ function CourseDetailsPage() {
   const hasReviewed = Boolean(userReview);
   const isFreeCourse = Number(course?.price || 0) === 0;
 
-  const canViewAllLessons =
-    isAuthenticated &&
-    (user?.role === "admin" || user?.role === "instructor" || isEnrolled);
+  const canViewAllLessons = Boolean(
+    isAuthenticated && course?.canViewContent,
+  );
 
   const canTrackProgress =
     isAuthenticated && user?.role === "student" && isEnrolled;
@@ -308,6 +305,16 @@ function CourseDetailsPage() {
     }
   };
 
+  // Action responses lack isEnrolled and canViewContent, so fetch the course again.
+  const refreshCourse = async () => {
+    try {
+      const data = await getCourseById(id);
+      setCourse(data.course);
+    } catch {
+      // The action succeeded; keep the current view until the next reload.
+    }
+  };
+
   const loadSavedStatus = async () => {
     if (!isAuthenticated || user?.role !== "student") return;
 
@@ -326,7 +333,7 @@ function CourseDetailsPage() {
 
   useEffect(() => {
     loadCourse();
-  }, [id]);
+  }, [id, studentId]);
 
   useEffect(() => {
     loadSavedStatus();
@@ -404,7 +411,7 @@ function CourseDetailsPage() {
 
       const data = await enrollInCourse(id);
 
-      if (data.course) setCourse(data.course);
+      await refreshCourse();
 
       setEnrollMessage(data.message || "Successfully enrolled in this course.");
     } catch (err) {
@@ -468,7 +475,7 @@ function CourseDetailsPage() {
       const orderData = await createPaymentOrder(id);
 
       if (orderData.free) {
-        if (orderData.course) setCourse(orderData.course);
+        await refreshCourse();
         setEnrollMessage(orderData.message || "Successfully enrolled.");
         setIsEnrolling(false);
         return;
@@ -500,11 +507,7 @@ function CourseDetailsPage() {
               razorpay_signature: response.razorpay_signature,
             });
 
-            if (verifiedData.course) {
-              setCourse(verifiedData.course);
-            } else {
-              await loadCourse();
-            }
+            await refreshCourse();
 
             setEnrollMessage(
               verifiedData.message ||
@@ -841,7 +844,7 @@ function CourseDetailsPage() {
         comment: reviewForm.comment.trim(),
       });
 
-      if (data.course) setCourse(data.course);
+      await refreshCourse();
 
       setReviewForm({
         rating: 5,
@@ -879,7 +882,7 @@ function CourseDetailsPage() {
         comment: editReviewForm.comment.trim(),
       });
 
-      if (data.course) setCourse(data.course);
+      await refreshCourse();
 
       setEditingReviewId("");
       setReviewMessage(data.message || "Review updated successfully.");
@@ -902,7 +905,7 @@ function CourseDetailsPage() {
 
       const data = await deleteCourseReview(id, reviewId);
 
-      if (data.course) setCourse(data.course);
+      await refreshCourse();
 
       setEditingReviewId("");
       setReviewMessage(data.message || "Review deleted successfully.");
@@ -983,7 +986,7 @@ function CourseDetailsPage() {
   const instructorEmail = course.instructor?.email;
   const canPurchase =
     isAuthenticated && user?.role === "student" && !isEnrolled;
-  const studentCount = course.students?.length || 0;
+  const studentCount = course.studentCount || 0;
   const sections = course.sections || [];
   const reviews = course.reviews || [];
   const filteredDiscussions = discussions.filter((discussion) => {

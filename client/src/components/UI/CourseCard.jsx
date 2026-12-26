@@ -48,7 +48,7 @@ function CourseCard({ course }) {
   const reviews =
     course?.reviewsCount ||
     course?.reviews?.length ||
-    course?.students?.length ||
+    course?.studentCount ||
     0;
 
   const [isSaved, setIsSaved] = useState(Boolean(course?.isSaved));

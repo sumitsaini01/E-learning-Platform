@@ -59,3 +59,8 @@ export const authorizeRoles =
 
     return next();
   };
+
+// Guests pass through; a request that sends a token must send a valid one,
+// so that the client can refresh an expired token.
+export const optionalAuth = (req, res, next) =>
+  req.headers.authorization ? protect(req, res, next) : next();

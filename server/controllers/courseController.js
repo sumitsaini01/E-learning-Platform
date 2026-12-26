@@ -296,6 +296,31 @@ export const createCourse = async (req, res) => {
   }
 };
 
+// Public shape of a course: no student IDs, and video URLs only where allowed.
+const toCourseResponse = (course, { userId, canViewContent = false } = {}) => {
+  const {
+    students,
+    reviews = [],
+    sections = [],
+    ...data
+  } = course.toObject();
+
+  return {
+    ...data,
+    reviews: reviews.map(({ user, ...review }) =>
+      userId && String(user) === userId ? { ...review, user } : review,
+    ),
+    sections: sections.map((section) => ({
+      ...section,
+      lessons: (section.lessons || []).map(({ videoUrl, ...lesson }) =>
+        canViewContent || lesson.isPreviewFree
+          ? { ...lesson, videoUrl }
+          : lesson,
+      ),
+    })),
+  };
+};
+
 export const getCourses = async (req, res) => {
   try {
     const {
@@ -396,7 +421,7 @@ export const getCourses = async (req, res) => {
       totalPages: Math.ceil(totalCourses / limitNumber),
       totalCourses,
       count: courses.length,
-      courses,
+      courses: courses.map((course) => toCourseResponse(course)),
     });
   } catch (error) {
     return sendServerError(res, "Failed to fetch courses", error);
@@ -426,7 +451,29 @@ export const getCourseById = async (req, res) => {
         .json({ success: false, message: "Course not found" });
     }
 
-    return res.status(200).json({ success: true, course });
+    const userId = req.user?._id.toString();
+    const isManager =
+      req.user?.role === "admin" ||
+      (Boolean(userId) && String(course.instructor?._id) === userId);
+    const isEnrolled =
+      Boolean(userId) &&
+      course.students.some((student) => student.toString() === userId);
+    const canViewContent = isManager || isEnrolled;
+
+    if (course.status !== "published" && !canViewContent) {
+      return res
+        .status(404)
+        .json({ success: false, message: "Course not found" });
+    }
+
+    return res.status(200).json({
+      success: true,
+      course: {
+        ...toCourseResponse(course, { userId, canViewContent }),
+        isEnrolled,
+        canViewContent,
+      },
+    });
   } catch (error) {
     return sendServerError(res, "Failed to fetch course", error);
   }

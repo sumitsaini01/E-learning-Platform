@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import Course from "../models/Course.js";
+import { toViewerCourse } from "./courseController.js";
 import Quiz from "../models/Quiz.js";
 import QuizAttempt from "../models/QuizAttempt.js";
 import { createActivity, createNotification } from "../utils/activityHelper.js";
@@ -485,6 +486,8 @@ export const getQuizById = async (req, res) => {
               orderMap.get(a._id.toString()) - orderMap.get(b._id.toString()),
           );
       }
+
+      safeQuiz.course = toViewerCourse(course, req.user);
 
       return res.status(200).json({
         success: true,

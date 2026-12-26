@@ -2,6 +2,7 @@ import crypto from "crypto";
 import Razorpay from "razorpay";
 import Course from "../models/Course.js";
 import Order from "../models/Order.js";
+import { toViewerCourse } from "./courseController.js";
 import { createActivity, createNotification } from "../utils/activityHelper.js";
 import sendEmail from "../utils/sendEmail.js";
 
@@ -111,7 +112,7 @@ export const createOrder = async (req, res) => {
         success: true,
         free: true,
         message: "Free course enrolled successfully",
-        course,
+        course: toViewerCourse(course, req.user),
       });
     }
     const existingPaidOrder = await Order.findOne({
@@ -302,7 +303,7 @@ export const verifyPayment = async (req, res) => {
     return res.status(200).json({
       success: true,
       message: "Payment successful. You are enrolled in this course.",
-      course,
+      course: toViewerCourse(course, req.user),
       order,
     });
   } catch (error) {
@@ -338,7 +339,7 @@ export const getMyPurchasedCourses = async (req, res) => {
       orderId: order._id,
       amount: order.amount,
       purchasedAt: order.createdAt,
-      course: order.course,
+      course: order.course && toViewerCourse(order.course, req.user),
     }));
 
     return res.status(200).json({

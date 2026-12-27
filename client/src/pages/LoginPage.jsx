@@ -15,6 +15,11 @@ function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
 
   const redirectTo = location.state?.from?.pathname;
+  const notice =
+    location.state?.message ||
+    (new URLSearchParams(location.search).has("passwordChanged")
+      ? "Password changed. Please log in again."
+      : "");
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -73,9 +78,9 @@ function LoginPage() {
           </p>
         </div>
 
-        {location.state?.message ? (
+        {notice ? (
           <div className="mb-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
-            {location.state.message}
+            {notice}
           </div>
         ) : null}
 

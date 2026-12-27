@@ -7,6 +7,7 @@ import { getRoleRedirectPath } from "../utils/getRoleRedirectPath";
 import { uploadAvatar } from "../services/uploadService";
 import {
   changePassword,
+  clearAuthSession,
   getLearningActivity,
   updateProfile,
 } from "../services/authService";
@@ -198,13 +199,10 @@ function ProfilePage() {
         newPassword: passwordForm.newPassword,
       });
 
-      setPasswordForm({
-        currentPassword: "",
-        newPassword: "",
-        confirmPassword: "",
-      });
-
-      setSuccess("Password changed successfully.");
+      // The server ended all sessions, including this one. A full page load
+      // clears the signed-in state.
+      clearAuthSession();
+      window.location.assign("/login?passwordChanged=1");
     } catch (err) {
       setError(err.response?.data?.message || "Unable to change password.");
     } finally {

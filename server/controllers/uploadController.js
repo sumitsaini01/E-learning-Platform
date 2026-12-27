@@ -57,7 +57,8 @@ export const uploadAvatar = async (req, res) => {
     }
 
     const result = await cloudinary.uploader.upload(req.file.path, {
-      folder: "skillsphere/avatars",
+      // Per-user folder: profile updates only delete avatars stored here.
+      folder: `skillsphere/avatars/${req.user._id}`,
       resource_type: "image",
       transformation: [
         {

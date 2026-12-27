@@ -2,7 +2,11 @@ import { useEffect, useState } from "react";
 import { Bell, Camera, Lock, Save, Shield, User } from "lucide-react";
 
 import { useAuth } from "../hooks/useAuth";
-import { changePassword, updateProfile } from "../services/authService";
+import {
+  changePassword,
+  clearAuthSession,
+  updateProfile,
+} from "../services/authService";
 import { uploadThumbnail } from "../services/uploadService";
 
 function InstructorSettingsPage() {
@@ -113,18 +117,15 @@ function InstructorSettingsPage() {
       setSuccess("");
       setIsChangingPassword(true);
 
-      const data = await changePassword({
+      await changePassword({
         currentPassword: passwordForm.currentPassword,
         newPassword: passwordForm.newPassword,
       });
 
-      setSuccess(data.message || "Password changed successfully.");
-
-      setPasswordForm({
-        currentPassword: "",
-        newPassword: "",
-        confirmPassword: "",
-      });
+      // The server ended all sessions, including this one. A full page load
+      // clears the signed-in state.
+      clearAuthSession();
+      window.location.assign("/login?passwordChanged=1");
     } catch (err) {
       setError(err.response?.data?.message || "Unable to change password.");
     } finally {

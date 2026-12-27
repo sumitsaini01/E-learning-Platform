@@ -1,7 +1,11 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { FiEye, FiEyeOff } from "react-icons/fi";
-import { resetPassword } from "../services/authService";
+import {
+  clearAuthSession,
+  getStoredToken,
+  resetPassword,
+} from "../services/authService";
 
 function ResetPasswordPage() {
   const { token } = useParams();
@@ -33,6 +37,13 @@ function ResetPasswordPage() {
       setMessage(data.message);
 
       setTimeout(() => {
+        // A signed-in browser still holds a token the server may now reject.
+        if (getStoredToken()) {
+          clearAuthSession();
+          window.location.assign("/login?passwordChanged=1");
+          return;
+        }
+
         navigate("/login", {
           state: {
             message: "Password reset successful. Please login.",

@@ -16,6 +16,13 @@ import {
   getClientIp,
 } from "../utils/tokenUtils.js";
 
+// End every session of a user after a password change or reset.
+const revokeAllSessions = (userId) =>
+  DeviceSession.updateMany(
+    { user: userId, isActive: true },
+    { isActive: false },
+  );
+
 // ✅ REFRESH ACCESS TOKEN
 export const refreshAccessToken = async (req, res) => {
   try {
@@ -71,6 +78,17 @@ export const refreshAccessToken = async (req, res) => {
       return res.status(401).json({
         success: false,
         message: "User not found",
+      });
+    }
+
+    // Also covers sessions left over from earlier password changes.
+    if (user.passwordChangedAt && session.createdAt < user.passwordChangedAt) {
+      session.isActive = false;
+      await session.save();
+
+      return res.status(401).json({
+        success: false,
+        message: "Session expired. Please log in again.",
       });
     }
 
@@ -657,6 +675,7 @@ export const resetPassword = async (req, res) => {
     user.resetPasswordExpire = undefined;
     user.passwordChangedAt = Date.now();
     await user.save();
+    await revokeAllSessions(user._id);
 
     res.status(200).json({
       success: true,
@@ -811,6 +830,8 @@ export const changePassword = async (req, res) => {
     user.passwordChangedAt = Date.now();
 
     await user.save();
+    await revokeAllSessions(user._id);
+    res.clearCookie("refreshToken", getCookieOptions());
 
     try {
       await sendEmail({

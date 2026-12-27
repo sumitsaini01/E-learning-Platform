@@ -22,13 +22,25 @@ export const protect = async (req, res, next) => {
     const decoded = jwt.verify(token, process.env.ACCESS_TOKEN_SECRET);
 
     const user = await User.findById(decoded.id).select(
-      "_id name email role avatar",
+      "_id name email role avatar passwordChangedAt",
     );
 
     if (!user) {
       return res.status(401).json({
         success: false,
         message: "User no longer exists.",
+      });
+    }
+
+    // JWT "iat" is in whole seconds, so compare in seconds. Users who never
+    // changed their password have no passwordChangedAt.
+    if (
+      user.passwordChangedAt &&
+      decoded.iat < Math.floor(user.passwordChangedAt.getTime() / 1000)
+    ) {
+      return res.status(401).json({
+        success: false,
+        message: "Password was changed. Please log in again.",
       });
     }
 

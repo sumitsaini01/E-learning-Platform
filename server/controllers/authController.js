@@ -700,7 +700,11 @@ export const updateUserProfile = async (req, res) => {
     if (avatar !== undefined && avatar.trim() !== user.avatar) {
       const oldAvatarPublicId = getCloudinaryPublicIdFromUrl(user.avatar);
 
-      if (oldAvatarPublicId) {
+      // Delete only an image in this user's own upload folder. The stored URL
+      // came from the client, so it does not prove ownership by itself.
+      const ownFolder = `skillsphere/avatars/${user._id}/`;
+
+      if (oldAvatarPublicId.startsWith(ownFolder)) {
         await cloudinary.uploader.destroy(oldAvatarPublicId);
       }
 

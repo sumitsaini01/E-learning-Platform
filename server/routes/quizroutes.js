@@ -15,6 +15,10 @@ import {
 } from "../controllers/quizController.js";
 
 import { authorizeRoles, protect } from "../middleware/authMiddleware.js";
+import {
+  aiDailyLimit,
+  validateAiInput,
+} from "../middleware/aiLimits.js";
 
 const router = express.Router();
 
@@ -30,6 +34,8 @@ router.post(
   "/generate-ai",
   protect,
   authorizeRoles("instructor", "admin"),
+  validateAiInput("topic", "difficulty", "questionCount"),
+  aiDailyLimit,
   generateAIQuiz,
 );
 

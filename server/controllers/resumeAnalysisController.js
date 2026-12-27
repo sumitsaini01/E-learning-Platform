@@ -3,6 +3,9 @@ import mammoth from "mammoth";
 import { PDFParse } from "pdf-parse";
 import ResumeAnalysis from "../models/ResumeAnalysis.js";
 import { analyzeResumeWithAI } from "../services/aiResumeAnalyzerService.js";
+import {
+  MAX_RESUME_TEXT_LENGTH,
+} from "../middleware/aiLimits.js";
 
 const extractTextFromResume = async (file) => {
   if (!file) {
@@ -59,6 +62,15 @@ export const analyzeResume = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: "Could not extract text from resume",
+      });
+    }
+
+    if (resumeText.length > MAX_RESUME_TEXT_LENGTH) {
+      await fs.unlink(req.file.path).catch(() => {});
+
+      return res.status(400).json({
+        success: false,
+        message: `Resume text is too long (maximum ${MAX_RESUME_TEXT_LENGTH} characters). Please upload a shorter resume.`,
       });
     }
 

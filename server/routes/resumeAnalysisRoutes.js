@@ -9,6 +9,10 @@ import {
 
 import { authorizeRoles, protect } from "../middleware/authMiddleware.js";
 import { uploadResume } from "../middleware/resumeUploadMiddleware.js";
+import {
+  aiDailyLimit,
+  validateAiInput,
+} from "../middleware/aiLimits.js";
 
 const router = express.Router();
 
@@ -29,6 +33,8 @@ router.post(
   protect,
   authorizeRoles("student"),
   uploadResume,
+  validateAiInput("targetRole"),
+  aiDailyLimit,
   analyzeResume,
 );
 

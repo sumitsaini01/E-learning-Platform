@@ -9,6 +9,10 @@ import {
 } from "../controllers/interviewPrepController.js";
 
 import { authorizeRoles, protect } from "../middleware/authMiddleware.js";
+import {
+  aiDailyLimit,
+  validateAiInput,
+} from "../middleware/aiLimits.js";
 
 const router = express.Router();
 
@@ -28,6 +32,8 @@ router.post(
   interviewPrepLimiter,
   protect,
   authorizeRoles("student"),
+  validateAiInput("targetRole", "targetCompany"),
+  aiDailyLimit,
   generateInterviewPrep,
 );
 

@@ -8,10 +8,27 @@ import {
 } from "../controllers/studyPlannerController.js";
 
 import { authorizeRoles, protect } from "../middleware/authMiddleware.js";
+import {
+  aiDailyLimit,
+  validateAiInput,
+} from "../middleware/aiLimits.js";
 
 const router = express.Router();
 
-router.post("/generate", protect, authorizeRoles("student"), generateStudyPlan);
+router.post(
+  "/generate",
+  protect,
+  authorizeRoles("student"),
+  validateAiInput(
+    "goal",
+    "targetRole",
+    "durationDays",
+    "hoursPerDay",
+    "currentLevel",
+  ),
+  aiDailyLimit,
+  generateStudyPlan,
+);
 
 router.get("/my", protect, authorizeRoles("student"), getMyStudyPlans);
 

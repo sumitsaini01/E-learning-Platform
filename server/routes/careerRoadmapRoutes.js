@@ -8,6 +8,10 @@ import {
 } from "../controllers/careerRoadmapController.js";
 
 import { authorizeRoles, protect } from "../middleware/authMiddleware.js";
+import {
+  aiDailyLimit,
+  validateAiInput,
+} from "../middleware/aiLimits.js";
 
 const router = express.Router();
 
@@ -15,6 +19,8 @@ router.post(
   "/generate",
   protect,
   authorizeRoles("student"),
+  validateAiInput("careerGoal", "targetRole", "currentLevel", "knownSkills", "timeCommitment"),
+  aiDailyLimit,
   generateCareerRoadmap,
 );
 

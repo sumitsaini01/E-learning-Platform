@@ -10,6 +10,11 @@ import {
 } from "../controllers/mockInterviewController.js";
 
 import { authorizeRoles, protect } from "../middleware/authMiddleware.js";
+import {
+  aiDailyLimit,
+  mockAnswerDailyLimit,
+  validateAiInput,
+} from "../middleware/aiLimits.js";
 
 const router = express.Router();
 
@@ -29,6 +34,8 @@ router.post(
   mockInterviewLimiter,
   protect,
   authorizeRoles("student"),
+  validateAiInput("targetRole", "targetCompany"),
+  aiDailyLimit,
   startMockInterview,
 );
 
@@ -36,6 +43,8 @@ router.put(
   "/:interviewId/questions/:questionId/answer",
   protect,
   authorizeRoles("student"),
+  validateAiInput("answer"),
+  mockAnswerDailyLimit,
   submitMockInterviewAnswer,
 );
 

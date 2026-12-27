@@ -33,6 +33,10 @@ import {
 } from "../controllers/courseController.js";
 
 import { authorizeRoles, optionalAuth, protect } from "../middleware/authMiddleware.js";
+import {
+  aiDailyLimit,
+  validateAiInput,
+} from "../middleware/aiLimits.js";
 
 const router = express.Router();
 
@@ -52,6 +56,8 @@ router.post(
   aiLimiter,
   protect,
   authorizeRoles("instructor", "admin"),
+  validateAiInput("title", "category", "level", "targetAudience"),
+  aiDailyLimit,
   generateCourseDescription,
 );
 
@@ -106,6 +112,7 @@ router.post(
   aiLimiter,
   protect,
   authorizeRoles("student", "instructor", "admin"),
+  aiDailyLimit,
   generateStudyNotes,
 );
 
@@ -114,6 +121,7 @@ router.post(
   aiLimiter,
   protect,
   authorizeRoles("student", "instructor", "admin"),
+  aiDailyLimit,
   generateFlashcards,
 );
 

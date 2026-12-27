@@ -149,6 +149,8 @@ function MockInterviewPage() {
       await loadInterviews();
     } catch (err) {
       setError(err.response?.data?.message || "Unable to evaluate answer.");
+      // The message is at the top of the page; bring it into view.
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } finally {
       setSubmittingQuestionId("");
     }
